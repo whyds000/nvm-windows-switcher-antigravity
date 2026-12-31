@@ -16,7 +16,15 @@
 
 ## 🚀 使用方式
 
-### 方式一：安装为 Antigravity 插件（推荐）
+### 方式一：让 AI 帮你一键安装（最省事）
+
+直接复制下面这句话发给 Antigravity（或其他 AI 编程助手）即可自动完成安装：
+
+```text
+请帮我从 https://github.com/whyds000/nvm-windows-switcher-antigravity 下载 release/nvm-switcher 目录，安装到我的 Antigravity 插件目录（%USERPROFILE%\.gemini\config\plugins\nvm-switcher），并帮我检查本机是否已安装 nvm-windows。
+```
+
+### 方式二：手动安装 Antigravity 插件
 
 1. 下载本仓库（或直接下载 [nvm-switcher-antigravity插件.zip](./nvm-switcher-antigravity插件.zip)）并解压。
 2. 双击运行 `release/一键安装到Antigravity.bat`（自动安装到 `%USERPROFILE%\.gemini\config\plugins\nvm-switcher`）。
@@ -27,7 +35,7 @@
 
 如需卸载，双击 `release/一键卸载.bat` 或在 Antigravity 插件管理页关闭/卸载即可。
 
-### 方式二：直接使用 Windows 桌面独立版
+### 方式三：直接使用 Windows 桌面独立版
 
 直接双击根目录的 `nvm切换器.exe` 即可运行（不弹黑框，可固定到任务栏或创建桌面快捷方式）。
 
