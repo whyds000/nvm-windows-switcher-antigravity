@@ -16,7 +16,6 @@ const els = {
   searchBox: document.getElementById('search-box'),
   searchInput: document.getElementById('search-input'),
   refreshBtn: document.getElementById('refresh-btn'),
-  popupBtn: document.getElementById('popup-btn'),
   list: document.getElementById('version-list'),
   footerHint: document.getElementById('footer-hint'),
   toast: document.getElementById('toast'),
@@ -140,7 +139,6 @@ function renderData(data, toastMsg) {
   if (!data) return;
   state.lastData = data;
 
-  els.popupBtn.classList.toggle('is-hidden', !data.hasPopup);
   els.editionPill.textContent = data.nvmEdition || 'nvm-windows';
   els.rootPill.textContent = data.installRoot || '本地环境';
   els.rootPill.title = data.installRoot || '';
@@ -262,25 +260,7 @@ async function handleSwitch(version) {
   }
 }
 
-async function handleOpenPopup() {
-  try {
-    const result = await app.callServerTool({
-      name: 'nvm_open_popup',
-      arguments: {},
-    });
-    const data = result.structuredContent;
-    if (data && data.ok) {
-      showToast('已打开独立悬浮弹窗');
-    } else {
-      showToast(data?.error || '打开独立弹窗失败', true);
-    }
-  } catch (err) {
-    showToast('打开失败：' + (err?.message || String(err)), true);
-  }
-}
-
 els.refreshBtn.addEventListener('click', () => handleRefresh(false));
-els.popupBtn.addEventListener('click', handleOpenPopup);
 els.searchInput.addEventListener('input', (e) => {
   state.query = e.target.value || '';
   renderListOnly();

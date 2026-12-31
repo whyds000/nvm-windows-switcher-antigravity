@@ -200,31 +200,9 @@ namespace NvmMcpServer
                 }
             };
 
-            var popupTool = new Dictionary<string, object>
-            {
-                { "name", "nvm_open_popup" },
-                { "title", "打开独立悬浮弹窗" },
-                { "description", "Launch the native floating popup window for quick Node.js version switching." },
-                { "inputSchema", new Dictionary<string, object>
-                    {
-                        { "type", "object" },
-                        { "properties", new Dictionary<string, object>() }
-                    }
-                },
-                { "_meta", new Dictionary<string, object>
-                    {
-                        { "ui", new Dictionary<string, object>
-                            {
-                                { "visibility", new[] { "app" } }
-                            }
-                        }
-                    }
-                }
-            };
-
             WriteResponse(id, new Dictionary<string, object>
             {
-                { "tools", new object[] { openTool, listTool, useTool, popupTool } }
+                { "tools", new object[] { openTool, listTool, useTool } }
             });
         }
 
@@ -241,34 +219,6 @@ namespace NvmMcpServer
             {
                 var data = GetVersionsData();
                 WriteResponse(id, BuildToolResult(data, null));
-                return;
-            }
-
-            if (name == "nvm_open_popup")
-            {
-                var popupPath = ResolvePopupPath();
-                if (string.IsNullOrEmpty(popupPath))
-                {
-                    var err = new Dictionary<string, object> { { "ok", false }, { "error", "未找到独立弹窗程序" } };
-                    WriteResponse(id, BuildToolResult(err, "Popup binary not found."));
-                    return;
-                }
-
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = popupPath,
-                        UseShellExecute = true
-                    });
-                    var ok = new Dictionary<string, object> { { "ok", true } };
-                    WriteResponse(id, BuildToolResult(ok, "Launched floating popup window."));
-                }
-                catch (Exception ex)
-                {
-                    var err = new Dictionary<string, object> { { "ok", false }, { "error", ex.Message } };
-                    WriteResponse(id, BuildToolResult(err, "Failed to launch popup: " + ex.Message));
-                }
                 return;
             }
 
@@ -415,13 +365,6 @@ namespace NvmMcpServer
             return Path.GetFullPath(Path.Combine(exeDir, "..", "ui", "app.html"));
         }
 
-        private static string ResolvePopupPath()
-        {
-            var exeDir = AppDomain.CurrentDomain.BaseDirectory;
-            var candidate = Path.Combine(exeDir, "nvm-popup.exe");
-            return File.Exists(candidate) ? candidate : null;
-        }
-
         private static string ResolveNvmPath(out string edition)
         {
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -513,7 +456,6 @@ namespace NvmMcpServer
 
         private static Dictionary<string, object> GetVersionsData()
         {
-            bool hasPopup = !string.IsNullOrEmpty(ResolvePopupPath());
             try
             {
                 string edition;
@@ -525,7 +467,6 @@ namespace NvmMcpServer
                         { "versions", new List<Dictionary<string, object>>() },
                         { "activeVersion", null },
                         { "nvmMissing", true },
-                        { "hasPopup", hasPopup },
                         { "downloadUrl", NvmDownloadUrl },
                         { "error", "未检测到 nvm-windows，请先安装后再使用。" }
                     };
@@ -542,7 +483,6 @@ namespace NvmMcpServer
                         { "nvmMissing", false },
                         { "nvmEdition", edition },
                         { "installRoot", ReadInstallRoot() },
-                        { "hasPopup", hasPopup },
                         { "error", "读取失败：" + err }
                     };
                 }
@@ -582,7 +522,6 @@ namespace NvmMcpServer
                     { "nvmMissing", false },
                     { "nvmEdition", edition },
                     { "installRoot", ReadInstallRoot() },
-                    { "hasPopup", hasPopup },
                     { "error", null }
                 };
             }
@@ -593,7 +532,6 @@ namespace NvmMcpServer
                     { "versions", new List<Dictionary<string, object>>() },
                     { "activeVersion", null },
                     { "nvmMissing", true },
-                    { "hasPopup", hasPopup },
                     { "downloadUrl", NvmDownloadUrl },
                     { "error", "未检测到 nvm-windows：" + ex.Message }
                 };

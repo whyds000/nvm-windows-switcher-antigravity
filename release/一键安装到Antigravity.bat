@@ -69,6 +69,5 @@ echo 使用方式（不会退出当前项目）：
 echo   1. 打开或重启 Antigravity
 echo   2. 在项目右侧边栏 "+" 菜单中点击 "NVM 切换"
 echo   3. 或在对话中输入：打开 NVM 版本切换面板
-echo   4. 点击面板右上角「独立弹窗」可弹出置顶悬浮小窗
 echo.
 pause
