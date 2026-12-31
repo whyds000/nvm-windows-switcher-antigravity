@@ -1,8 +1,8 @@
 {
   "name": "nvm-switcher",
   "displayName": "NVM 版本切换",
-  "version": "1.0.0",
-  "description": "极简 Node.js (NVM) 版本切换面板，支持侧边栏和对话内一键查看并切换已安装的 Node 版本，自适应黑白主题。",
+  "version": "1.1.0",
+  "description": "在当前项目侧边栏一键查看并切换 Node.js (nvm-windows) 版本（不退出当前项目），自适应黑白主题，支持一键弹出置顶独立小窗。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "打开 NVM 版本切换面板",

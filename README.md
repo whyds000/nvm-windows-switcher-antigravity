@@ -28,10 +28,10 @@
 
 1. 下载本仓库（或直接下载 [nvm-switcher-antigravity插件.zip](./nvm-switcher-antigravity插件.zip)）并解压。
 2. 双击运行 `release/一键安装到Antigravity.bat`（自动安装到 `%USERPROFILE%\.gemini\config\plugins\nvm-switcher`）。
-3. 重启或刷新 Antigravity，即可通过以下任一方式打开：
-   - 左侧导航栏 → **NVM 切换**
-   - 右侧边栏 `+` 菜单 → **NVM 切换**
+3. 重启或刷新 Antigravity，即可通过以下任一方式打开（**不会退出当前项目**）：
+   - 右侧边栏 `+` 菜单 → **NVM 切换**（在当前项目侧边栏打开）
    - 对话中直接输入：`打开 NVM 版本切换面板`
+   - 点击面板右上角 **「独立弹窗」** 可弹出置顶小窗悬浮在 Antigravity 上方
 
 如需卸载，双击 `release/一键卸载.bat` 或在 Antigravity 插件管理页关闭/卸载即可。
 

@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
+using Microsoft.Win32;
 
 namespace NvmMcpServer
 {
@@ -44,7 +45,6 @@ namespace NvmMcpServer
             string method = req.ContainsKey("method") && req["method"] != null ? req["method"].ToString() : string.Empty;
             var @params = req.ContainsKey("params") ? req["params"] as Dictionary<string, object> : null;
 
-            // Notifications (no id) require no response
             if (!hasId) return;
 
             try
@@ -100,7 +100,7 @@ namespace NvmMcpServer
                 { "serverInfo", new Dictionary<string, object>
                     {
                         { "name", "nvm-switcher" },
-                        { "version", "1.0.0" }
+                        { "version", "1.1.0" }
                     }
                 }
             };
@@ -109,11 +109,12 @@ namespace NvmMcpServer
 
         private static void HandleToolsList(object id)
         {
+            // Only register aux_pane (never global!) so opening the panel stays inside the current project.
             var openTool = new Dictionary<string, object>
             {
                 { "name", "open_nvm_switcher" },
                 { "title", "NVM 版本切换" },
-                { "description", "打开极简 Node.js (NVM) 版本切换界面，查看所有已安装版本并一键切换。" },
+                { "description", "在当前项目侧边栏打开 Node.js (NVM) 版本切换面板（不退出当前项目），查看已安装版本并一键切换。" },
                 { "inputSchema", new Dictionary<string, object>
                     {
                         { "type", "object" },
@@ -131,8 +132,12 @@ namespace NvmMcpServer
                             {
                                 { "entrypoints", new object[]
                                     {
-                                        new Dictionary<string, object> { { "type", "aux_pane" }, { "title", "NVM 切换" } },
-                                        new Dictionary<string, object> { { "type", "global" }, { "title", "NVM 切换" } }
+                                        new Dictionary<string, object>
+                                        {
+                                            { "type", "aux_pane" },
+                                            { "title", "NVM 切换" },
+                                            { "hideFloatingComposer", true }
+                                        }
                                     }
                                 }
                             }
@@ -195,9 +200,31 @@ namespace NvmMcpServer
                 }
             };
 
+            var popupTool = new Dictionary<string, object>
+            {
+                { "name", "nvm_open_popup" },
+                { "title", "打开独立悬浮弹窗" },
+                { "description", "Launch the native floating popup window for quick Node.js version switching." },
+                { "inputSchema", new Dictionary<string, object>
+                    {
+                        { "type", "object" },
+                        { "properties", new Dictionary<string, object>() }
+                    }
+                },
+                { "_meta", new Dictionary<string, object>
+                    {
+                        { "ui", new Dictionary<string, object>
+                            {
+                                { "visibility", new[] { "app" } }
+                            }
+                        }
+                    }
+                }
+            };
+
             WriteResponse(id, new Dictionary<string, object>
             {
-                { "tools", new object[] { openTool, listTool, useTool } }
+                { "tools", new object[] { openTool, listTool, useTool, popupTool } }
             });
         }
 
@@ -214,6 +241,34 @@ namespace NvmMcpServer
             {
                 var data = GetVersionsData();
                 WriteResponse(id, BuildToolResult(data, null));
+                return;
+            }
+
+            if (name == "nvm_open_popup")
+            {
+                var popupPath = ResolvePopupPath();
+                if (string.IsNullOrEmpty(popupPath))
+                {
+                    var err = new Dictionary<string, object> { { "ok", false }, { "error", "未找到独立弹窗程序" } };
+                    WriteResponse(id, BuildToolResult(err, "Popup binary not found."));
+                    return;
+                }
+
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = popupPath,
+                        UseShellExecute = true
+                    });
+                    var ok = new Dictionary<string, object> { { "ok", true } };
+                    WriteResponse(id, BuildToolResult(ok, "Launched floating popup window."));
+                }
+                catch (Exception ex)
+                {
+                    var err = new Dictionary<string, object> { { "ok", false }, { "error", ex.Message } };
+                    WriteResponse(id, BuildToolResult(err, "Failed to launch popup: " + ex.Message));
+                }
                 return;
             }
 
@@ -293,7 +348,7 @@ namespace NvmMcpServer
             {
                 { "uri", AppUri },
                 { "name", "NVM 版本切换" },
-                { "description", "极简 Node.js (NVM) 版本切换界面，支持黑白主题自适应" },
+                { "description", "Node.js (NVM) 版本切换面板，支持黑白主题自适应" },
                 { "mimeType", AppMimeType },
                 { "_meta", new Dictionary<string, object>
                     {
@@ -360,17 +415,32 @@ namespace NvmMcpServer
             return Path.GetFullPath(Path.Combine(exeDir, "..", "ui", "app.html"));
         }
 
-        private static string ResolveNvmPath()
+        private static string ResolvePopupPath()
+        {
+            var exeDir = AppDomain.CurrentDomain.BaseDirectory;
+            var candidate = Path.Combine(exeDir, "nvm-popup.exe");
+            return File.Exists(candidate) ? candidate : null;
+        }
+
+        private static string ResolveNvmPath(out string edition)
         {
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var v2Path = Path.Combine(localAppData, "Author Software", "nvm", "nvm.exe");
-            if (File.Exists(v2Path)) return v2Path;
+            if (File.Exists(v2Path))
+            {
+                edition = "nvm v2";
+                return v2Path;
+            }
 
             var nvmHome = Environment.GetEnvironmentVariable("NVM_HOME");
             if (!string.IsNullOrEmpty(nvmHome))
             {
                 var v1Path = Path.Combine(nvmHome, "nvm.exe");
-                if (File.Exists(v1Path)) return v1Path;
+                if (File.Exists(v1Path))
+                {
+                    edition = "nvm v1";
+                    return v1Path;
+                }
             }
 
             var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
@@ -381,17 +451,42 @@ namespace NvmMcpServer
                 try
                 {
                     var candidate = Path.Combine(trimmed, "nvm.exe");
-                    if (File.Exists(candidate)) return candidate;
+                    if (File.Exists(candidate))
+                    {
+                        edition = "nvm";
+                        return candidate;
+                    }
                 }
                 catch { }
             }
 
+            edition = null;
             return null;
+        }
+
+        private static string ReadInstallRoot()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Author Software\Preferences\nvm"))
+                {
+                    if (key != null)
+                    {
+                        var val = key.GetValue("InstallRoot") as string;
+                        if (!string.IsNullOrEmpty(val)) return val;
+                    }
+                }
+            }
+            catch { }
+
+            var nvmHome = Environment.GetEnvironmentVariable("NVM_HOME");
+            return !string.IsNullOrEmpty(nvmHome) ? nvmHome : null;
         }
 
         private static Tuple<int, string, string> RunNvm(string args)
         {
-            var exe = ResolveNvmPath();
+            string edition;
+            var exe = ResolveNvmPath(out edition);
             if (string.IsNullOrEmpty(exe))
                 return Tuple.Create(-1, string.Empty, "NVM_NOT_FOUND");
 
@@ -418,9 +513,11 @@ namespace NvmMcpServer
 
         private static Dictionary<string, object> GetVersionsData()
         {
+            bool hasPopup = !string.IsNullOrEmpty(ResolvePopupPath());
             try
             {
-                var exe = ResolveNvmPath();
+                string edition;
+                var exe = ResolveNvmPath(out edition);
                 if (string.IsNullOrEmpty(exe))
                 {
                     return new Dictionary<string, object>
@@ -428,6 +525,7 @@ namespace NvmMcpServer
                         { "versions", new List<Dictionary<string, object>>() },
                         { "activeVersion", null },
                         { "nvmMissing", true },
+                        { "hasPopup", hasPopup },
                         { "downloadUrl", NvmDownloadUrl },
                         { "error", "未检测到 nvm-windows，请先安装后再使用。" }
                     };
@@ -442,6 +540,9 @@ namespace NvmMcpServer
                         { "versions", new List<Dictionary<string, object>>() },
                         { "activeVersion", null },
                         { "nvmMissing", false },
+                        { "nvmEdition", edition },
+                        { "installRoot", ReadInstallRoot() },
+                        { "hasPopup", hasPopup },
                         { "error", "读取失败：" + err }
                     };
                 }
@@ -460,10 +561,15 @@ namespace NvmMcpServer
                     {
                         bool isActive = m.Groups[1].Success;
                         string ver = m.Groups[2].Value;
+                        int major = 0;
+                        int dotIdx = ver.IndexOf('.');
+                        if (dotIdx > 0) int.TryParse(ver.Substring(0, dotIdx), out major);
+
                         if (isActive) active = ver;
                         versions.Add(new Dictionary<string, object>
                         {
                             { "version", ver },
+                            { "major", major },
                             { "active", isActive }
                         });
                     }
@@ -474,6 +580,9 @@ namespace NvmMcpServer
                     { "versions", versions },
                     { "activeVersion", active },
                     { "nvmMissing", false },
+                    { "nvmEdition", edition },
+                    { "installRoot", ReadInstallRoot() },
+                    { "hasPopup", hasPopup },
                     { "error", null }
                 };
             }
@@ -484,6 +593,7 @@ namespace NvmMcpServer
                     { "versions", new List<Dictionary<string, object>>() },
                     { "activeVersion", null },
                     { "nvmMissing", true },
+                    { "hasPopup", hasPopup },
                     { "downloadUrl", NvmDownloadUrl },
                     { "error", "未检测到 nvm-windows：" + ex.Message }
                 };

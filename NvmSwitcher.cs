@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace NvmSwitcher
 {
@@ -35,51 +36,115 @@ namespace NvmSwitcher
 
     internal sealed class MainForm : Form
     {
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         private readonly Label _currentLabel;
+        private readonly Button _pinBtn;
         private readonly Button _refreshBtn;
         private readonly FlowLayoutPanel _listPanel;
         private readonly Label _statusLabel;
         private readonly float _dpiScale;
+        private readonly bool _isDark;
         private string _nvmPath;
         private bool _busy;
 
+        private readonly Color _bgColor;
+        private readonly Color _surfaceColor;
+        private readonly Color _cardColor;
+        private readonly Color _cardHoverColor;
+        private readonly Color _activeBgColor;
+        private readonly Color _activeBorderColor;
+        private readonly Color _activeTextColor;
+        private readonly Color _borderColor;
+        private readonly Color _textPrimary;
+        private readonly Color _textMuted;
+        private readonly Color _errorColor;
+
         private int S(int px) { return (int)Math.Round(px * _dpiScale); }
 
-        private static readonly Color BgColor = Color.FromArgb(247, 248, 250);
-        private static readonly Color CardColor = Color.White;
-        private static readonly Color CardHoverColor = Color.FromArgb(240, 245, 255);
-        private static readonly Color ActiveBgColor = Color.FromArgb(232, 245, 233);
-        private static readonly Color ActiveBorderColor = Color.FromArgb(46, 125, 50);
-        private static readonly Color ActiveTextColor = Color.FromArgb(27, 94, 32);
-        private static readonly Color BorderColor = Color.FromArgb(224, 228, 234);
-        private static readonly Color TextPrimary = Color.FromArgb(30, 34, 42);
-        private static readonly Color TextMuted = Color.FromArgb(110, 118, 129);
-        private static readonly Color ErrorColor = Color.FromArgb(198, 40, 40);
+        private static bool DetectWindowsDarkMode()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    if (key != null)
+                    {
+                        var val = key.GetValue("AppsUseLightTheme");
+                        if (val is int) return ((int)val) == 0;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
 
         public MainForm()
         {
             using (var g = CreateGraphics())
                 _dpiScale = g.DpiX / 96f;
 
+            _isDark = DetectWindowsDarkMode();
+            if (_isDark)
+            {
+                _bgColor = Color.FromArgb(19, 21, 26);
+                _surfaceColor = Color.FromArgb(27, 30, 37);
+                _cardColor = Color.FromArgb(27, 30, 37);
+                _cardHoverColor = Color.FromArgb(37, 42, 53);
+                _activeBgColor = Color.FromArgb(20, 48, 36);
+                _activeBorderColor = Color.FromArgb(52, 211, 153);
+                _activeTextColor = Color.FromArgb(52, 211, 153);
+                _borderColor = Color.FromArgb(46, 51, 62);
+                _textPrimary = Color.FromArgb(241, 245, 249);
+                _textMuted = Color.FromArgb(148, 163, 184);
+                _errorColor = Color.FromArgb(248, 113, 113);
+            }
+            else
+            {
+                _bgColor = Color.FromArgb(247, 248, 250);
+                _surfaceColor = Color.White;
+                _cardColor = Color.White;
+                _cardHoverColor = Color.FromArgb(238, 243, 251);
+                _activeBgColor = Color.FromArgb(232, 247, 237);
+                _activeBorderColor = Color.FromArgb(22, 163, 74);
+                _activeTextColor = Color.FromArgb(21, 128, 61);
+                _borderColor = Color.FromArgb(226, 232, 240);
+                _textPrimary = Color.FromArgb(15, 23, 42);
+                _textMuted = Color.FromArgb(100, 116, 139);
+                _errorColor = Color.FromArgb(220, 38, 38);
+            }
+
             Text = "NVM 版本切换";
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
-            BackColor = BgColor;
+            TopMost = true;
+            BackColor = _bgColor;
             Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
-            ClientSize = new Size(S(340), S(260));
+            ClientSize = new Size(S(356), S(260));
+
+            HandleCreated += (s, e) =>
+            {
+                if (_isDark)
+                {
+                    int useDark = 1;
+                    try { DwmSetWindowAttribute(Handle, 20, ref useDark, sizeof(int)); } catch { }
+                    try { DwmSetWindowAttribute(Handle, 19, ref useDark, sizeof(int)); } catch { }
+                }
+            };
 
             // Header panel
             var header = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = S(56),
-                BackColor = Color.White,
+                Height = S(58),
+                BackColor = _surfaceColor,
                 Padding = new Padding(S(16), 0, S(14), 0)
             };
             header.Paint += (s, e) =>
             {
-                using (var pen = new Pen(BorderColor))
+                using (var pen = new Pen(_borderColor))
                     e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);
             };
 
@@ -90,27 +155,29 @@ namespace NvmSwitcher
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold),
-                ForeColor = TextPrimary
+                ForeColor = _textPrimary
             };
 
-            _refreshBtn = new Button
-            {
-                Text = "刷新",
-                Width = S(58),
-                Height = S(30),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = BgColor,
-                ForeColor = TextPrimary,
-                Cursor = Cursors.Hand,
-                Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular)
-            };
-            _refreshBtn.FlatAppearance.BorderColor = BorderColor;
-            _refreshBtn.FlatAppearance.MouseOverBackColor = CardHoverColor;
-            _refreshBtn.Location = new Point(header.Width - _refreshBtn.Width - S(14), S(13));
+            _refreshBtn = CreateHeaderButton("刷新", S(54));
+            _refreshBtn.Location = new Point(header.Width - _refreshBtn.Width - S(12), S(14));
             _refreshBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _refreshBtn.Click += async (s, e) => await LoadVersionsAsync();
 
+            _pinBtn = CreateHeaderButton("已置顶", S(60));
+            _pinBtn.ForeColor = _activeTextColor;
+            _pinBtn.FlatAppearance.BorderColor = _activeBorderColor;
+            _pinBtn.Location = new Point(_refreshBtn.Left - _pinBtn.Width - S(6), S(14));
+            _pinBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _pinBtn.Click += (s, e) =>
+            {
+                TopMost = !TopMost;
+                _pinBtn.Text = TopMost ? "已置顶" : "置顶";
+                _pinBtn.ForeColor = TopMost ? _activeTextColor : _textMuted;
+                _pinBtn.FlatAppearance.BorderColor = TopMost ? _activeBorderColor : _borderColor;
+            };
+
             header.Controls.Add(_refreshBtn);
+            header.Controls.Add(_pinBtn);
             header.Controls.Add(_currentLabel);
 
             // Footer status bar
@@ -118,12 +185,12 @@ namespace NvmSwitcher
             {
                 Dock = DockStyle.Bottom,
                 Height = S(34),
-                BackColor = Color.White,
+                BackColor = _surfaceColor,
                 Padding = new Padding(S(16), 0, S(16), 0)
             };
             footer.Paint += (s, e) =>
             {
-                using (var pen = new Pen(BorderColor))
+                using (var pen = new Pen(_borderColor))
                     e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
             };
 
@@ -134,7 +201,7 @@ namespace NvmSwitcher
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular),
-                ForeColor = TextMuted
+                ForeColor = _textMuted
             };
             footer.Controls.Add(_statusLabel);
 
@@ -146,7 +213,7 @@ namespace NvmSwitcher
                 WrapContents = false,
                 AutoScroll = true,
                 Padding = new Padding(S(14), S(12), S(14), S(12)),
-                BackColor = BgColor
+                BackColor = _bgColor
             };
 
             Controls.Add(_listPanel);
@@ -156,18 +223,34 @@ namespace NvmSwitcher
             Shown += async (s, e) => await LoadVersionsAsync();
         }
 
+        private Button CreateHeaderButton(string text, int width)
+        {
+            var btn = new Button
+            {
+                Text = text,
+                Width = width,
+                Height = S(30),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = _bgColor,
+                ForeColor = _textPrimary,
+                Cursor = Cursors.Hand,
+                Font = new Font("Microsoft YaHei UI", 8.5f, FontStyle.Regular)
+            };
+            btn.FlatAppearance.BorderColor = _borderColor;
+            btn.FlatAppearance.MouseOverBackColor = _cardHoverColor;
+            return btn;
+        }
+
         private string ResolveNvmPath()
         {
             if (!string.IsNullOrEmpty(_nvmPath) && File.Exists(_nvmPath))
                 return _nvmPath;
 
-            // 1. nvm-windows v2 default per-user path
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var v2Path = Path.Combine(localAppData, "Author Software", "nvm", "nvm.exe");
             if (File.Exists(v2Path))
                 return _nvmPath = v2Path;
 
-            // 2. NVM_HOME env var (v1)
             var nvmHome = Environment.GetEnvironmentVariable("NVM_HOME");
             if (!string.IsNullOrEmpty(nvmHome))
             {
@@ -176,7 +259,6 @@ namespace NvmSwitcher
                     return _nvmPath = v1Path;
             }
 
-            // 3. Search PATH
             var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
             foreach (var dir in pathEnv.Split(';'))
             {
@@ -191,12 +273,15 @@ namespace NvmSwitcher
                 catch { }
             }
 
-            return "nvm.exe";
+            return null;
         }
 
         private async Task<Tuple<int, string, string>> RunNvmAsync(string args)
         {
             var exe = ResolveNvmPath();
+            if (string.IsNullOrEmpty(exe))
+                return Tuple.Create(-1, string.Empty, "未检测到 nvm-windows");
+
             return await Task.Run(() =>
             {
                 var psi = new ProcessStartInfo
@@ -226,7 +311,6 @@ namespace NvmSwitcher
             var list = new List<NodeVersionItem>();
             if (string.IsNullOrEmpty(output)) return list;
 
-            // Strip ANSI escape codes if any
             var clean = Regex.Replace(output, @"\x1B\[[0-9;]*[A-Za-z]", string.Empty);
             var lines = clean.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             var regex = new Regex(@"^\s*(\*)?\s*v?(\d+\.\d+\.\d+)", RegexOptions.Compiled);
@@ -288,10 +372,9 @@ namespace NvmSwitcher
             _listPanel.SuspendLayout();
             _listPanel.Controls.Clear();
 
-            // Adjust window height gracefully based on count (between 2 and 8 visible rows)
             int visibleRows = Math.Max(2, Math.Min(versions.Count, 8));
-            int targetHeight = S(56 + 34 + 24 + visibleRows * 52);
-            ClientSize = new Size(S(340), targetHeight);
+            int targetHeight = S(58 + 34 + 24 + visibleRows * 54);
+            ClientSize = new Size(S(356), targetHeight);
 
             int cardWidth = _listPanel.ClientSize.Width - S(28);
             if (versions.Count > 8) cardWidth -= SystemInformation.VerticalScrollBarWidth;
@@ -310,9 +393,9 @@ namespace NvmSwitcher
             var panel = new Panel
             {
                 Width = width,
-                Height = S(44),
+                Height = S(46),
                 Margin = new Padding(0, 0, 0, S(8)),
-                BackColor = item.IsActive ? ActiveBgColor : CardColor,
+                BackColor = item.IsActive ? _activeBgColor : _cardColor,
                 Cursor = item.IsActive ? Cursors.Default : Cursors.Hand,
                 Tag = item
             };
@@ -320,7 +403,7 @@ namespace NvmSwitcher
             panel.Paint += (s, e) =>
             {
                 var rect = new Rectangle(0, 0, panel.Width - 1, panel.Height - 1);
-                using (var pen = new Pen(item.IsActive ? ActiveBorderColor : BorderColor, item.IsActive ? 1.5f : 1f))
+                using (var pen = new Pen(item.IsActive ? _activeBorderColor : _borderColor, item.IsActive ? 1.5f : 1f))
                 {
                     e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                     e.Graphics.DrawRectangle(pen, rect);
@@ -332,24 +415,24 @@ namespace NvmSwitcher
                 Text = "v" + item.Version,
                 AutoSize = false,
                 Dock = DockStyle.Left,
-                Width = S(170),
+                Width = S(175),
                 Padding = new Padding(S(14), 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 11f, item.IsActive ? FontStyle.Bold : FontStyle.Regular),
-                ForeColor = item.IsActive ? ActiveTextColor : TextPrimary,
+                Font = new Font("Consolas", 11.5f, item.IsActive ? FontStyle.Bold : FontStyle.Regular),
+                ForeColor = item.IsActive ? _activeTextColor : _textPrimary,
                 Cursor = panel.Cursor
             };
 
             var badgeLabel = new Label
             {
-                Text = item.IsActive ? "✓ 当前使用" : "点击切换",
+                Text = item.IsActive ? "✓ 当前使用" : "切换 →",
                 AutoSize = false,
                 Dock = DockStyle.Right,
                 Width = S(105),
                 Padding = new Padding(0, 0, S(14), 0),
                 TextAlign = ContentAlignment.MiddleRight,
                 Font = new Font("Microsoft YaHei UI", 8.5f, item.IsActive ? FontStyle.Bold : FontStyle.Regular),
-                ForeColor = item.IsActive ? ActiveTextColor : TextMuted,
+                ForeColor = item.IsActive ? _activeTextColor : _textMuted,
                 Cursor = panel.Cursor
             };
 
@@ -358,8 +441,8 @@ namespace NvmSwitcher
 
             if (!item.IsActive)
             {
-                EventHandler onEnter = (s, e) => panel.BackColor = CardHoverColor;
-                EventHandler onLeave = (s, e) => panel.BackColor = CardColor;
+                EventHandler onEnter = (s, e) => panel.BackColor = _cardHoverColor;
+                EventHandler onLeave = (s, e) => panel.BackColor = _cardColor;
                 EventHandler onClick = async (s, e) => await SwitchVersionAsync(item.Version);
 
                 panel.MouseEnter += onEnter;
@@ -395,7 +478,7 @@ namespace NvmSwitcher
                 }
 
                 SetBusy(false, null);
-                await LoadVersionsAsync("已切换到 v" + version);
+                await LoadVersionsAsync("✓ 已切换到 v" + version);
             }
             catch (Exception ex)
             {
@@ -416,7 +499,7 @@ namespace NvmSwitcher
         private void SetStatus(string text, bool isError)
         {
             _statusLabel.Text = text;
-            _statusLabel.ForeColor = isError ? ErrorColor : TextMuted;
+            _statusLabel.ForeColor = isError ? _errorColor : _textMuted;
         }
 
         private void ShowError(string text)
