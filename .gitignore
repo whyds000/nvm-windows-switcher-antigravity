@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+
+# Build artifacts (release/ contains ready-to-use binaries)
+antigravity-plugin/dist/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

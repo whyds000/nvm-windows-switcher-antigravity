@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nvm": {
+      "command": "cmd.exe",
+      "args": ["/d", "/s", "/c", "${PLUGIN_ROOT}\\bin\\nvm-switcher-mcp.exe"]
+    }
+  }
+}

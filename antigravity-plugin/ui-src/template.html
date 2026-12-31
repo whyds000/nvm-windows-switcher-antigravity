@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NVM 版本切换</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-page: var(--color-background-primary, #ffffff);
+      --bg-card: var(--color-background-secondary, #f6f8fa);
+      --bg-card-hover: var(--color-background-tertiary, #eef2f7);
+      --bg-active: var(--color-background-success, rgba(34, 197, 94, 0.12));
+      --border-subtle: var(--color-border-primary, rgba(0, 0, 0, 0.1));
+      --border-active: var(--color-border-success, rgba(34, 197, 94, 0.55));
+      --text-main: var(--color-text-primary, #1f2328);
+      --text-sub: var(--color-text-secondary, #656d76);
+      --text-success: var(--color-text-success, #1a7f37);
+      --text-danger: var(--color-text-danger, #cf222e);
+      --font-ui: var(--font-sans, "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif);
+    }
+
+    :root[data-theme="dark"] {
+      --bg-page: var(--color-background-primary, #16181d);
+      --bg-card: var(--color-background-secondary, #1f232a);
+      --bg-card-hover: var(--color-background-tertiary, #282d37);
+      --bg-active: var(--color-background-success, rgba(46, 160, 67, 0.18));
+      --border-subtle: var(--color-border-primary, rgba(255, 255, 255, 0.12));
+      --border-active: var(--color-border-success, rgba(63, 185, 80, 0.6));
+      --text-main: var(--color-text-primary, #e6edf3);
+      --text-sub: var(--color-text-secondary, #8b949e);
+      --text-success: var(--color-text-success, #3fb950);
+      --text-danger: var(--color-text-danger, #f85149);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .header-title {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .current-pill {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-success);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .refresh-btn {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .refresh-btn:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .version-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .version-card {
+      width: 100%;
+      appearance: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .version-card:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+      border-color: var(--border-active);
+    }
+
+    .version-card:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .version-card.is-active {
+      background: var(--bg-active);
+      border-color: var(--border-active);
+      cursor: default;
+    }
+
+    body.is-busy .version-card {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .version-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .version-card.is-active .dot {
+      background: var(--text-success);
+    }
+
+    .version-num {
+      font-size: 14px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .version-card.is-active .version-num {
+      font-weight: 600;
+      color: var(--text-success);
+    }
+
+    .version-action {
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .version-card.is-active .version-action {
+      color: var(--text-success);
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 18px 12px;
+      text-align: center;
+      color: var(--text-sub);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-subtle);
+      border-radius: 9px;
+      font-size: 12px;
+    }
+
+    .empty-state.error {
+      color: var(--text-danger);
+    }
+
+    .guide-card {
+      padding: 16px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guide-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .guide-desc {
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.5;
+    }
+
+    .guide-btn {
+      align-self: flex-start;
+      margin-top: 4px;
+      appearance: none;
+      border: 1px solid var(--border-active);
+      background: var(--bg-active);
+      color: var(--text-success);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .guide-btn:hover {
+      opacity: 0.85;
+    }
+
+    .status {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      padding: 0 4px;
+      min-height: 16px;
+    }
+
+    .status[data-kind="success"] {
+      color: var(--text-success);
+    }
+
+    .status[data-kind="error"] {
+      color: var(--text-danger);
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="header">
+      <div class="header-left">
+        <span class="header-title">当前 Node</span>
+        <span id="current-version" class="current-pill">加载中...</span>
+      </div>
+      <button id="refresh-btn" class="refresh-btn" type="button">刷新</button>
+    </header>
+
+    <section id="version-list" class="version-list" aria-label="已安装的 Node 版本"></section>
+
+    <footer id="status-text" class="status" data-kind="muted">点击版本号一键切换</footer>
+  </main>
+
+  <script>
+/*__BUNDLE__*/
+  </script>
+</body>
+</html>
